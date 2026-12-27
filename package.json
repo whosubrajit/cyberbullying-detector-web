@@ -1,0 +1,9 @@
+{
+  "name": "cyberbullying-detector-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-class Twitter cyberbullying detection web app (BERT-base) deployed on Vercel",
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}
