@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twitter Cyberbullying Detector — BERT-base Classifier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CB</div>
+        <div>
+          <h1>Cyberbullying Tweet Classifier</h1>
+          <p class="subtitle">6-Class Fine-Tuned BERT-base · CSE440 NLP Project</p>
+        </div>
+      </div>
+      <div class="status-pill" id="statusPill" title="Live backend status">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Checking model backend...</span>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Left Column: Interactive Tester -->
+      <section class="card tester-card">
+        <div class="card-header">
+          <div>
+            <h2>Test a Tweet</h2>
+            <p class="muted">Enter any tweet or short social media post to classify across six cyberbullying categories.</p>
+          </div>
+          <span class="model-chip">bert-base-uncased</span>
+        </div>
+
+        <form id="predictForm">
+          <div class="input-wrap">
+            <label for="tweetInput" class="sr-only">Tweet text</label>
+            <textarea
+              id="tweetInput"
+              rows="4"
+              maxlength="2000"
+              placeholder="Type or paste a tweet here... e.g. @user Check out #HighSchool memories https://t.co/abc :)"
+              required
+            ></textarea>
+            <div class="input-meta">
+              <span id="charCount">0 / 2000 chars</span>
+              <span class="shortcut-hint">Ctrl + Enter to classify</span>
+            </div>
+          </div>
+
+          <div class="examples-row">
+            <span class="examples-label">Try an example:</span>
+            <button type="button" class="chip" data-example="Just finished watching the cooking show finale, honestly loved the dessert round! #MKR :)">Benign tweet</button>
+            <button type="button" class="chip" data-example="Kids at my high school used to bully everyone who sat alone at lunch every single day">Age / school</button>
+            <button type="button" class="chip" data-example="@someone Stop making sexist jokes about women in tech, it is not funny at all">Gender context</button>
+            <button type="button" class="chip" data-example="RT @user: People keep attacking others online over their religious beliefs and faith https://t.co/demo">Religion context</button>
+            <button type="button" class="chip" data-example="@user You are sooooo annoying and pathetic, nobody even likes talking to you!!">General insult</button>
+          </div>
+
+          <div class="norm-preview">
+            <div class="norm-header">
+              <span class="norm-label">Live Normalized Input (<code>clean_text</code>)</span>
+              <span class="norm-hint">10-step tweet normalizer</span>
+            </div>
+            <div class="norm-output" id="normOutput">Start typing to preview the normalized text sent to BERT-base...</div>
+          </div>
+
+          <div class="action-row">
+            <button type="submit" class="btn-primary" id="submitBtn">
+              <span id="btnLabel">Classify Tweet</span>
+              <span class="spinner hidden" id="btnSpinner" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="btn-secondary" id="clearBtn">Clear</button>
+          </div>
+        </form>
+
+        <!-- Error / Setup Notice -->
+        <div class="alert hidden" id="alertBox" role="alert">
+          <div class="alert-title" id="alertTitle">Backend Notice</div>
+          <p id="alertBody"></p>
+          <div class="setup-steps hidden" id="setupSteps">
+            <ol>
+              <li>Run <code>kaggle_upload_to_hf.py</code> in your Kaggle notebook to push <code>/kaggle/working/best_model</code> to Hugging Face Hub.</li>
+              <li>Create a free Docker Space on Hugging Face using the included <code>hf-space/</code> folder and set <code>HF_MODEL_ID</code>.</li>
+              <li>Add <code>HF_SPACE_API_URL</code> (or <code>HF_MODEL_ID</code> + <code>HF_TOKEN</code>) in Vercel Project Settings → Environment Variables and redeploy.</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- Results Panel -->
+        <div class="result-panel hidden" id="resultPanel">
+          <div class="result-top">
+            <div>
+              <span class="result-kicker">Predicted Category</span>
+              <div class="result-badge-row">
+                <span class="pred-badge" id="predBadge">—</span>
+                <span class="pred-confidence" id="predConfidence">—</span>
+              </div>
+              <p class="pred-desc" id="predDesc"></p>
+            </div>
+            <div class="result-meta">
+              <span class="meta-tag" id="latencyTag">—</span>
+              <span class="meta-tag" id="sourceTag">BERT-base</span>
+            </div>
+          </div>
+
+          <div class="prob-section">
+            <div class="prob-header">
+              <span>Class Probabilities (Softmax)</span>
+              <span class="muted">Sorted by confidence</span>
+            </div>
+            <div class="prob-list" id="probList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Model Benchmarks & Session History -->
+      <aside class="side-stack">
+        <section class="card">
+          <div class="card-header compact">
+            <h2>Best Model Benchmark</h2>
+            <span class="badge-accent">Top of 11 Models</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <span class="kpi-val">90.29%</span>
+              <span class="kpi-lbl">Test Accuracy</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-val">0.8912</span>
+              <span class="kpi-lbl">Macro F1</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-val">0.9021</span>
+              <span class="kpi-lbl">Weighted F1</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-val">43,650</span>
+              <span class="kpi-lbl">Clean Tweets</span>
+            </div>
+          </div>
+
+          <h3 class="subhead">Per-Class Test F1 (BERT-base)</h3>
+          <div class="mini-bars" id="perClassBars"></div>
+
+          <h3 class="subhead">Model Family Comparison (Macro F1)</h3>
+          <div class="leaderboard-mini" id="miniLeaderboard"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header compact">
+            <h2>Recent Predictions</h2>
+            <button type="button" class="link-btn hidden" id="clearHistoryBtn">Clear</button>
+          </div>
+          <div class="history-empty" id="historyEmpty">
+            No predictions yet. Test a tweet on the left to log results here.
+          </div>
+          <ul class="history-list hidden" id="historyList"></ul>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <p>
+        Built by <strong>Md. Abrar Faiyaz</strong> (24301187), <strong>Mashfiqur Rahman Khan</strong> (24301192), and <strong>Dibyo Singho Barua Subrajit</strong> (24301202).
+        Trained on the 6-class Kaggle Cyberbullying Twitter dataset. Intended for academic demonstration and human-in-the-loop review, not fully automated moderation.
+      </p>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
